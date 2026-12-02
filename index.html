@@ -270,7 +270,7 @@ async function loadWeights(){
 
 const api={
   async getData(){
-    const [L,K2,G,T,A,Dt,Mo]=await getRanges(["'القوائم'!A4:L63","'القوائم'!K2","'القوائم'!I23:I26","'الحركات'!A4:P3003","'فلوسي'!B18:F26","'ليا وعليا'!A4:I103","'الملخص'!B54:B65"]);
+    const [L,K2,G,T,A,Dt,Mo,GM]=await getRanges(["'القوائم'!A4:L63","'القوائم'!K2","'القوائم'!I23:I26","'الحركات'!A4:P3003","'فلوسي'!B18:F26","'ليا وعليا'!A4:I103","'الملخص'!B54:B65","'الملخص'!I36"]);
     const ls=parseLists(L);
     const tx=[];T.forEach((r,i)=>{if(cell(r,0)===""&&cell(r,1)===""&&cell(r,5)==="")return;
       tx.push({row:4+i,id:cl(cell(r,9)),date:serialToISO(cell(r,0)),type:cl(cell(r,1)),acc:cl(cell(r,2)),to:cl(cell(r,3)),item:cl(cell(r,4)),amount:nm(cell(r,5)),cur:cl(cell(r,6))||"جنيه",note:cl(cell(r,8)),egp:nm(cell(r,10)),group:cl(cell(r,14)),counted:cell(r,15)===true})});
@@ -279,7 +279,7 @@ const api={
     const now=new Date();
     return{accounts:ls.accounts,clients:ls.clients,cats:ls.cats,currencies:ls.currencies,
       openDate:serialToISO(cell(K2[0],0)),gold:[0,1,2,3].map(i=>nm(cell(G[i],0))),
-      assets,weights:await loadWeights(),debts,tx,months:Mo.map(r=>cl(cell(r,0))),
+      assets,weights:await loadWeights(),debts,tx,gam:nm(cell(GM[0],0)),months:Mo.map(r=>cl(cell(r,0))),
       updated:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0")+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0")}},
 
   async _lists(){const [L]=await getRanges(["'القوائم'!A4:L63"]);return parseLists(L)},
@@ -321,6 +321,7 @@ const api={
     const w=await loadWeights();const vals=[[qty===""||qty===null?"":Number(qty)]];
     if(unit&&w.indexOf(unit)>=0){await put("'فلوسي'!C"+row+":D"+row,[[vals[0][0],unit]])}else await put("'فلوسي'!C"+row,vals);
     return"اتحدث ✓"},
+  async setGam(v){v=Number(v);if(!isFinite(v)||v<0)throw new Error("اكتب إجمالي الجمعية صح");await put("'الملخص'!I36",[[v]]);return"اتحدث إجمالي الجمعية ✓"},
   async addPerson(name,type,amount,cur,note){name=cl(name);amount=nm(amount);cur=cl(cur)||"جنيه";
     if(!name)throw new Error("اكتب الاسم");if(["ليا عنده","عليا له"].indexOf(type)<0)throw new Error("اختار ليا ولا عليا");if(!(amount>0))throw new Error("اكتب المبلغ");
     const [v]=await getRanges(["'ليا وعليا'!A4:A103"]);
@@ -474,12 +475,16 @@ function openTx(type,t,pre){t=t||null;pre=pre||{};let T=type;
     return `<h4>${editing?"تعديل حركة":T==="دخل"?"＋ دخل":T==="مصروف"?"－ مصروف":"⇄ تحويل بين حساباتي"}</h4>${seg}
       <label>المبلغ${T==="تسوية"?" (بالسالب لو نقص)":""}</label><input id="fa" class="amt" type="number" inputmode="decimal" ${T==="تسوية"?"":'min="0"'} placeholder="0" value="${v("amount")!=null&&v("amount")!==""?esc(v("amount")):""}">${T==="تسوية"?"":quick}
       ${itemField}
+      ${T==="مصروف"?`<div id="gamBox" style="display:${(v("item")||D.cats[0].name)==="جمعية"?"block":"none"};background:#3a3410;border:1px solid #c9a227;border-radius:14px;padding:10px 12px;margin-top:10px"><label style="color:#f5d76e">إجمالي اللي دفعته في الجمعية لحد دلوقتي</label><input id="fgm" class="amt" type="number" inputmode="decimal" min="0" value="${Math.round(D.gam||0)}"><div class="hint">انت اللي بتعدّله بإيدك. لو عايز تعدّله بس من غير ما تسجل دفعة، سيب المبلغ فاضي ودوس حفظ.</div></div>`:""}
       <div class="split"><div><label>${accLbl}</label><select id="fac">${opts(accNames(),accDefault)}</select></div>
       ${T==="تحويل"?`<div><label>إلى حساب</label><select id="fto">${opts(accNames(),v("to")||accNames().find(a=>a!==accDefault))}</select></div>`:curField}</div>
       <div class="split"><div><label>التاريخ</label><input id="fd" type="date" value="${esc(v("date")||todayISO())}"></div><div><label>ملاحظة</label><input id="fn" type="text" value="${esc(v("note")||"")}"></div></div>
       <div id="fwarn"></div>
       ${T==="تحويل"?'<div class="hint">التحويل مش دخل ولا مصروف — بيخصم من حساب ويزوّد التاني.</div>':""}`};
-  const save=()=>{const o={type:T,amount:num($("fa").value),acc:$("fac").value,to:$("fto")?$("fto").value:"",item:$("fi")?$("fi").value.trim():"",cur:$("fc")?$("fc").value:"جنيه",date:$("fd").value,note:$("fn").value.trim()};
+  const save=async()=>{const gEl=$("fgm"),isGam=T==="مصروف"&&$("fi")&&$("fi").value==="جمعية"&&gEl;const gChanged=isGam&&gEl.value!==""&&num(gEl.value)!==Math.round(D.gam||0);
+    if(isGam&&!(num($("fa").value)>0)&&gChanged)return run("setGam",num(gEl.value));
+    if(gChanged)await run("setGam",num(gEl.value));
+    const o={type:T,amount:num($("fa").value),acc:$("fac").value,to:$("fto")?$("fto").value:"",item:$("fi")?$("fi").value.trim():"",cur:$("fc")?$("fc").value:"جنيه",date:$("fd").value,note:$("fn").value.trim()};
     if(T==="تسوية"?!o.amount:!(o.amount>0))throw fail("اكتب المبلغ");
     if(T==="تحويل"&&o.acc===o.to)throw fail("اختار حسابين مختلفين");
     if((T==="دخل"||T==="مصروف")&&!o.item)throw fail(T==="دخل"?"اكتب الدخل من مين":"اختار البند");
@@ -489,6 +494,7 @@ function openTx(type,t,pre){t=t||null;pre=pre||{};let T=type;
     for(const b of $$(".seg button"))b.onclick=()=>{const keep={amount:$("fa").value,date:$("fd").value,note:$("fn").value,acc:$("fac").value};T=b.dataset.t;pre=Object.assign({},pre,keep,{item:""});t=editing?Object.assign({},t,keep,{item:""}):null;paint()};
     const chk=()=>{const d=$("fd").value;$("fwarn").innerHTML=D.openDate&&d&&d<D.openDate?'<div class="warn">التاريخ ده قبل رصيد البداية — هيظهر في التقارير بس ومش هيغيّر رصيد الحساب.</div>':""};
     $("fd").onchange=chk;chk();
+    if($("gamBox")&&$("fi"))$("fi").onchange=()=>{$("gamBox").style.display=$("fi").value==="جمعية"?"block":"none"};
     if(editing){const del=$("delBtn");del.onclick=async()=>{if(!del.classList.contains("sure")){del.classList.add("sure");del.textContent="متأكد؟ دوس تاني للمسح";return}
       del.disabled=true;del.textContent="بيمسح…";try{const m=await run("deleteTx",t.id);close();toast(m);await load()}catch(e){del.disabled=false;toast(e&&e.message||"حصلت مشكلة",true)}}}
     setTimeout(()=>{const a=$("fa");if(a&&!a.value)a.focus()},150)};

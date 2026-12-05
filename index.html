@@ -326,7 +326,7 @@ const api={
   async addCat(name,group){name=cl(name);if(!name)throw new Error("اكتب اسم البند");if(["بيت","شغل","ادخار"].indexOf(group)<0)group="بيت";
     const [v]=await getRanges(["'القوائم'!C4:C63"]);for(const r of v)if(cl(cell(r,0))===name)return"البند موجود";
     for(let i=0;i<60;i++){const r=v[i];if(!r||!cl(cell(r,0))){await put("'القوائم'!C"+(4+i)+":D"+(4+i),[[name,group]]);return"اتضاف بند "+name+" ✓"}}throw new Error("قايمة البنود اتملت")},
-  async setRate(name,rate){name=cl(name);rate=Number(rate);if(!name)throw new Error("اسم العميل مش موجود");if(!(rate>0&&rate<=1))throw new Error("اكتب نسبة من 1 لـ 100");
+  async setRate(name,rate){name=cl(name);rate=Number(rate);if(!name)throw new Error("اسم العميل مش موجود");if(!(rate>=0&&rate<=1))throw new Error("اكتب نسبة من 0 لـ 100");
     const [v]=await getRanges(["'القوائم'!A4:A63"]);let row=-1,empty=-1;for(let i=0;i<60;i++){const x=v[i]?cl(cell(v[i],0)):"";if(x===name){row=i;break}if(!x&&empty<0)empty=i}
     if(row<0){if(empty<0)throw new Error("قايمة العملاء اتملت");row=empty}await put("'القوائم'!A"+(4+row)+":B"+(4+row),[[name,rate]]);return"اتحفظت نسبة "+name+" ✓"},
   async setGam(v){v=Number(v);if(!isFinite(v)||v<0)throw new Error("اكتب إجمالي الجمعية صح");await put("'الملخص'!I36",[[v]]);return"اتحدث إجمالي الجمعية ✓"},
@@ -401,7 +401,7 @@ function renderYear(){$("yLab").textContent=Y;
 
 const rateOf=n=>D.rates&&D.rates[n]!=null?D.rates[n]:null;
 const profitOf=(egp,r)=>r==null||r>=1?egp:egp*r/(1+r);
-const rateLbl=r=>r==null?"حدد النسبة":r>=1?"100% ثابت":Math.round(r*1000)/10+"% كوميشن";
+const rateLbl=r=>r==null?"حدد النسبة":r===0?"0% مبكسبش":r>=1?"100% ثابت":Math.round(r*1000)/10+"% كوميشن";
 function renderProfit(){const by={};monthTx().filter(t=>t.type==="دخل").forEach(t=>{const r=rateOf(t.item);(by[t.item]=by[t.item]||{inc:0,pr:0,r});by[t.item].inc+=t.egp;by[t.item].pr+=profitOf(t.egp,r)});
   const rows=Object.entries(by).sort((a,b)=>b[1].pr-a[1].pr);const tot=rows.reduce((s,x)=>s+x[1].pr,0),inc=rows.reduce((s,x)=>s+x[1].inc,0);
   $("gp").textContent=fj(tot);$("gpNote").textContent=rows.length?"من دخل "+fj(inc)+" — الباقي فلوس إعلانات العملاء":"";
@@ -409,10 +409,10 @@ function renderProfit(){const by={};monthTx().filter(t=>t.type==="دخل").forEa
   $("gpRows").innerHTML=rows.length?rows.map(([n,o])=>`<div class="row tap" data-rate="${esc(n)}"><div class="n">${esc(n)}</div><div class="v pos">${fj(o.pr)}</div><div class="s">دخل ${fj(o.inc)} · <span class="chip" style="${o.r==null?"border-color:#c9a227;color:#f5d76e":""}">${esc(rateLbl(o.r))}</span></div></div>`).join(""):'<div class="empty">لسه مفيش دخل الشهر ده.</div>';
   for(const b of $$("[data-rate]"))b.onclick=()=>openRate(b.dataset.rate)}
 function openRate(n){const r=rateOf(n);
-  sheet(`<h4>نسبة الربحية — ${esc(n)}</h4><div class="hint">100% يعني راتب ثابت وكل اللي بيدفعه ربح. أي نسبة أقل يعني كوميشن محسوب فوق فلوس الإعلانات (زي الحاسبة): مثلاً 3,000 بنسبة 20% = 500 ربح.</div>
-    <label>النسبة %</label><input id="rv" class="amt" type="number" inputmode="decimal" min="1" max="100" value="${r==null?"":Math.round(r*1000)/10}" placeholder="مثلاً 20">
-    <div class="quick">${[[100,"100% ثابت"],[20,"20%"],[17,"17%"],[15,"15%"],[10,"10%"]].map(([x,l])=>`<button type="button" data-rq="${x}">${l}</button>`).join("")}</div>`,
-    ()=>{const p=num($("rv").value);if(!(p>0&&p<=100))throw fail("اكتب نسبة من 1 لـ 100");return run("setRate",n,p/100)});
+  sheet(`<h4>نسبة الربحية — ${esc(n)}</h4><div class="hint">100% يعني راتب ثابت وكل اللي بيدفعه ربح. 0% يعني مبتكسبش منه حاجة. أي نسبة أقل يعني كوميشن محسوب فوق فلوس الإعلانات (زي الحاسبة): مثلاً 3,000 بنسبة 20% = 500 ربح.</div>
+    <label>النسبة %</label><input id="rv" class="amt" type="number" inputmode="decimal" min="0" max="100" value="${r==null?"":Math.round(r*1000)/10}" placeholder="مثلاً 20">
+    <div class="quick">${[[100,"100% ثابت"],[20,"20%"],[17,"17%"],[15,"15%"],[10,"10%"],[0,"0% مبكسبش"]].map(([x,l])=>`<button type="button" data-rq="${x}">${l}</button>`).join("")}</div>`,
+    ()=>{const p=num($("rv").value);if($("rv").value.trim()===""||!(p>=0&&p<=100))throw fail("اكتب نسبة من 0 لـ 100");return run("setRate",n,p/100)});
   for(const q of $$("[data-rq]"))q.onclick=()=>{$("rv").value=q.dataset.rq}}
 
 function renderClients(){const by={};monthTx().filter(t=>t.type==="دخل").forEach(t=>{(by[t.item]=by[t.item]||{sum:0,pays:[]});by[t.item].sum+=t.egp;by[t.item].pays.push(t)});

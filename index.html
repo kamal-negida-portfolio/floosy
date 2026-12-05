@@ -153,6 +153,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outl
     <div class="card"><h3>السنة شهر بشهر <small id="yLab"></small></h3>
       <div class="legend"><span><i style="background:var(--g2)"></i>الدخل</span><span><i style="background:var(--red)"></i>المصروفات (بيت + شغل)</span></div>
       <div class="fig" id="yFig"><svg></svg></div></div>
+    <div class="card" style="border-color:#2f7d4f"><h3>ربح الشهر الإجمالي <small>الشهر ده</small></h3><div id="gp" style="font-size:30px;font-weight:800;color:var(--g2);white-space:nowrap">—</div><div class="hint" id="gpNote"></div><div id="gpRows"></div></div>
     <div class="card"><h3>الدخل من العملاء <small>الشهر ده</small></h3><div id="clients"></div></div>
     <div class="card"><h3>المصروفات راحت فين؟ <small>الشهر ده</small></h3><div id="cats"></div></div>
   </div>
@@ -257,6 +258,7 @@ let WEIGHTS=null;
 function parseLists(L){
   return{
     clients:L.map(r=>cl(cell(r,0))).filter(Boolean),
+    rates:Object.fromEntries(L.filter(r=>cl(cell(r,0))&&cell(r,1)!==""&&isFinite(Number(cell(r,1)))).map(r=>[cl(cell(r,0)),Number(cell(r,1))])),
     cats:L.filter(r=>cl(cell(r,2))).map(r=>({name:cl(cell(r,2)),group:cl(cell(r,3))||"بيت"})),
     currencies:L.slice(0,15).filter(r=>cl(cell(r,4))).map(r=>({name:cl(cell(r,4)),rate:nm(cell(r,5))||1})),
     accounts:L.slice(0,10).filter(r=>cl(cell(r,9))).map(r=>({name:cl(cell(r,9)),opening:nm(cell(r,10)),balance:nm(cell(r,11))}))
@@ -277,7 +279,7 @@ const api={
     const assets=A.map((r,i)=>({row:18+i,name:cl(cell(r,0)),qty:cell(r,1)===""?"":nm(cell(r,1)),unit:cl(cell(r,2)),price:nm(cell(r,3)),value:nm(cell(r,4))})).filter(a=>a.name);
     const debts=Dt.map((r,i)=>({row:4+i,name:cl(cell(r,0)),type:cl(cell(r,1)),cur:cl(cell(r,2))||"جنيه",orig:nm(cell(r,3)),note:cl(cell(r,4)),origEgp:nm(cell(r,5)),added:nm(cell(r,6)),repaid:nm(cell(r,7)),left:nm(cell(r,8))})).filter(d=>d.name);
     const now=new Date();
-    return{accounts:ls.accounts,clients:ls.clients,cats:ls.cats,currencies:ls.currencies,
+    return{accounts:ls.accounts,clients:ls.clients,rates:ls.rates,cats:ls.cats,currencies:ls.currencies,
       openDate:serialToISO(cell(K2[0],0)),gold:[0,1,2,3].map(i=>nm(cell(G[i],0))),
       assets,weights:await loadWeights(),debts,tx,gam:nm(cell(GM[0],0)),months:Mo.map(r=>cl(cell(r,0))),
       updated:now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0")+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0")}},
@@ -324,6 +326,9 @@ const api={
   async addCat(name,group){name=cl(name);if(!name)throw new Error("اكتب اسم البند");if(["بيت","شغل","ادخار"].indexOf(group)<0)group="بيت";
     const [v]=await getRanges(["'القوائم'!C4:C63"]);for(const r of v)if(cl(cell(r,0))===name)return"البند موجود";
     for(let i=0;i<60;i++){const r=v[i];if(!r||!cl(cell(r,0))){await put("'القوائم'!C"+(4+i)+":D"+(4+i),[[name,group]]);return"اتضاف بند "+name+" ✓"}}throw new Error("قايمة البنود اتملت")},
+  async setRate(name,rate){name=cl(name);rate=Number(rate);if(!name)throw new Error("اسم العميل مش موجود");if(!(rate>0&&rate<=1))throw new Error("اكتب نسبة من 1 لـ 100");
+    const [v]=await getRanges(["'القوائم'!A4:A63"]);let row=-1,empty=-1;for(let i=0;i<60;i++){const x=v[i]?cl(cell(v[i],0)):"";if(x===name){row=i;break}if(!x&&empty<0)empty=i}
+    if(row<0){if(empty<0)throw new Error("قايمة العملاء اتملت");row=empty}await put("'القوائم'!A"+(4+row)+":B"+(4+row),[[name,rate]]);return"اتحفظت نسبة "+name+" ✓"},
   async setGam(v){v=Number(v);if(!isFinite(v)||v<0)throw new Error("اكتب إجمالي الجمعية صح");await put("'الملخص'!I36",[[v]]);return"اتحدث إجمالي الجمعية ✓"},
   async addPerson(name,type,amount,cur,note){name=cl(name);amount=nm(amount);cur=cl(cur)||"جنيه";
     if(!name)throw new Error("اكتب الاسم");if(["ليا عنده","عليا له"].indexOf(type)<0)throw new Error("اختار ليا ولا عليا");if(!(amount>0))throw new Error("اكتب المبلغ");
@@ -378,7 +383,7 @@ function render(){
   const kl=$("kLeft");kl.textContent=fj(t.left);kl.className=t.left<0?"neg":"pos";
   const kp=$("kProfit");kp.textContent=fj(t.profit);kp.className=t.profit<0?"neg":"pos";
   $("homeAcc").innerHTML=accRows(false);
-  renderYear();renderClients();renderCats();renderTx();renderMoney();renderDebts();
+  renderYear();renderProfit();renderClients();renderCats();renderTx();renderMoney();renderDebts();
 }
 
 function accRows(tap){return D.accounts.map((a,i)=>`<div class="row ${tap?"tap":""}" ${tap?`data-acc="${i}"`:""}><div class="n">${esc(a.name)}</div><div class="v ${a.balance<0?"neg":"pos"}">${fj(a.balance)}</div>${tap?`<div class="s">رصيد البداية ${fj(a.opening)}${a.balance<0?" · ⚠️ بالسالب — راجع الحركات أو اعمل تسوية":""}</div>`:""}</div>`).join("")||'<div class="empty">مفيش حسابات — ضيفها في شيت «القوائم».</div>'}
@@ -393,6 +398,22 @@ function renderYear(){$("yLab").textContent=Y;
     s.innerHTML=g};
   draw();if(!renderYear.ro){renderYear.ro=new ResizeObserver(()=>renderYear.d&&renderYear.d());renderYear.ro.observe(fig)}renderYear.d=draw;
 }
+
+const rateOf=n=>D.rates&&D.rates[n]!=null?D.rates[n]:null;
+const profitOf=(egp,r)=>r==null||r>=1?egp:egp*r/(1+r);
+const rateLbl=r=>r==null?"حدد النسبة":r>=1?"100% ثابت":Math.round(r*1000)/10+"% كوميشن";
+function renderProfit(){const by={};monthTx().filter(t=>t.type==="دخل").forEach(t=>{const r=rateOf(t.item);(by[t.item]=by[t.item]||{inc:0,pr:0,r});by[t.item].inc+=t.egp;by[t.item].pr+=profitOf(t.egp,r)});
+  const rows=Object.entries(by).sort((a,b)=>b[1].pr-a[1].pr);const tot=rows.reduce((s,x)=>s+x[1].pr,0),inc=rows.reduce((s,x)=>s+x[1].inc,0);
+  $("gp").textContent=fj(tot);$("gpNote").textContent=rows.length?"من دخل "+fj(inc)+" — الباقي فلوس إعلانات العملاء":"";
+  const miss=rows.filter(x=>x[1].r==null).length;if(miss)$("gpNote").textContent+=" · "+miss+" عميل نسبته مش محددة (محسوب 100%)";
+  $("gpRows").innerHTML=rows.length?rows.map(([n,o])=>`<div class="row tap" data-rate="${esc(n)}"><div class="n">${esc(n)}</div><div class="v pos">${fj(o.pr)}</div><div class="s">دخل ${fj(o.inc)} · <span class="chip" style="${o.r==null?"border-color:#c9a227;color:#f5d76e":""}">${esc(rateLbl(o.r))}</span></div></div>`).join(""):'<div class="empty">لسه مفيش دخل الشهر ده.</div>';
+  for(const b of $$("[data-rate]"))b.onclick=()=>openRate(b.dataset.rate)}
+function openRate(n){const r=rateOf(n);
+  sheet(`<h4>نسبة الربحية — ${esc(n)}</h4><div class="hint">100% يعني راتب ثابت وكل اللي بيدفعه ربح. أي نسبة أقل يعني كوميشن محسوب فوق فلوس الإعلانات (زي الحاسبة): مثلاً 3,000 بنسبة 20% = 500 ربح.</div>
+    <label>النسبة %</label><input id="rv" class="amt" type="number" inputmode="decimal" min="1" max="100" value="${r==null?"":Math.round(r*1000)/10}" placeholder="مثلاً 20">
+    <div class="quick">${[[100,"100% ثابت"],[20,"20%"],[17,"17%"],[15,"15%"],[10,"10%"]].map(([x,l])=>`<button type="button" data-rq="${x}">${l}</button>`).join("")}</div>`,
+    ()=>{const p=num($("rv").value);if(!(p>0&&p<=100))throw fail("اكتب نسبة من 1 لـ 100");return run("setRate",n,p/100)});
+  for(const q of $$("[data-rq]"))q.onclick=()=>{$("rv").value=q.dataset.rq}}
 
 function renderClients(){const by={};monthTx().filter(t=>t.type==="دخل").forEach(t=>{(by[t.item]=by[t.item]||{sum:0,pays:[]});by[t.item].sum+=t.egp;by[t.item].pays.push(t)});
   const rows=Object.entries(by).sort((a,b)=>b[1].sum-a[1].sum);const mx=Math.max(1,...rows.map(r=>r[1].sum));

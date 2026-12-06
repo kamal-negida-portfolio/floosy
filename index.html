@@ -272,11 +272,11 @@ async function loadWeights(){
 
 const api={
   async getData(){
-    const [L,K2,G,T,A,Dt,Mo,GM]=await getRanges(["'القوائم'!A4:L63","'القوائم'!K2","'القوائم'!I23:I26","'الحركات'!A4:P3003","'فلوسي'!B18:F26","'ليا وعليا'!A4:I103","'الملخص'!B54:B65","'الملخص'!I36"]);
+    const [L,K2,G,T,A,Dt,Mo,GM]=await getRanges(["'القوائم'!A4:L63","'القوائم'!K2","'القوائم'!I23:I26","'الحركات'!A4:P3003","'فلوسي'!B18:F40","'ليا وعليا'!A4:I103","'الملخص'!B54:B65","'الملخص'!I36"]);
     const ls=parseLists(L);
     const tx=[];T.forEach((r,i)=>{if(cell(r,0)===""&&cell(r,1)===""&&cell(r,5)==="")return;
       tx.push({row:4+i,id:cl(cell(r,9)),date:serialToISO(cell(r,0)),type:cl(cell(r,1)),acc:cl(cell(r,2)),to:cl(cell(r,3)),item:cl(cell(r,4)),amount:nm(cell(r,5)),cur:cl(cell(r,6))||"جنيه",note:cl(cell(r,8)),egp:nm(cell(r,10)),group:cl(cell(r,14)),counted:cell(r,15)===true})});
-    const assets=A.map((r,i)=>({row:18+i,name:cl(cell(r,0)),qty:cell(r,1)===""?"":nm(cell(r,1)),unit:cl(cell(r,2)),price:nm(cell(r,3)),value:nm(cell(r,4))})).filter(a=>a.name);
+    const aEnd=A.findIndex(r=>/^إجمالي/.test(cl(cell(r,0))));const assets=(aEnd<0?A:A.slice(0,aEnd)).map((r,i)=>({row:18+i,name:cl(cell(r,0)),qty:cell(r,1)===""?"":nm(cell(r,1)),unit:cl(cell(r,2)),price:nm(cell(r,3)),value:nm(cell(r,4))})).filter(a=>a.name);
     const debts=Dt.map((r,i)=>({row:4+i,name:cl(cell(r,0)),type:cl(cell(r,1)),cur:cl(cell(r,2))||"جنيه",orig:nm(cell(r,3)),note:cl(cell(r,4)),origEgp:nm(cell(r,5)),added:nm(cell(r,6)),repaid:nm(cell(r,7)),left:nm(cell(r,8))})).filter(d=>d.name);
     const now=new Date();
     return{accounts:ls.accounts,clients:ls.clients,rates:ls.rates,cats:ls.cats,currencies:ls.currencies,
@@ -318,7 +318,7 @@ const api={
     const d=new Date(),iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
     const r=await this._firstEmpty();await put("'الحركات'!A"+r+":J"+r,[[iso,"تسوية",a.name,"","تسوية رصيد",diff,"جنيه","","الرصيد كان "+a.balance+" واتظبط على "+actual,newId()]]);
     return"اتظبط — الفرق "+(diff>0?"+":"")+diff},
-  async setAsset(row,name,qty,unit){row=Number(row);if(!(row>=18&&row<=26))throw new Error("السطر مش مظبوط");
+  async setAsset(row,name,qty,unit){row=Number(row);if(!(row>=18&&row<=40))throw new Error("السطر مش مظبوط");
     const [v]=await getRanges(["'فلوسي'!B"+row]);if(cl(cell(v[0],0))!==cl(name))throw new Error("الشيت اتغير — اعمل تحديث");
     const w=await loadWeights();const vals=[[qty===""||qty===null?"":Number(qty)]];
     if(unit&&w.indexOf(unit)>=0){await put("'فلوسي'!C"+row+":D"+row,[[vals[0][0],unit]])}else await put("'فلوسي'!C"+row,vals);

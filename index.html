@@ -205,7 +205,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outl
 const SID="1Tb52Ek1nyEdCzGYak54fMXP0gfsDER3GIeeB_IASTAc";
 const CID="899894913037-akg89h1mlr3c0njja46fdiauh0ucgggh.apps.googleusercontent.com";
 const SCOPE="https://www.googleapis.com/auth/spreadsheets";
-const REDIRECT=location.origin+"/floosy/";
+if(location.protocol==="http:"&&!/^(localhost|127\.)/.test(location.hostname))location.replace("https:"+location.href.slice(5));
+const REDIRECT="https://"+location.host+"/floosy/";
 const API="https://sheets.googleapis.com/v4/spreadsheets/"+SID;
 const TX_ROWS=3000;
 const TYPES=["دخل","مصروف","تحويل","سلفة ليا","سداد ليا","سلفة عليا","سداد عليا","تسوية"];

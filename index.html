@@ -380,7 +380,7 @@ function render(){
   $("worth").innerHTML=esc(fmt(accTotal()+astTotal()+owed()-owe()))+"<i>جنيه</i>";
   $("pAcc").textContent=fj(accTotal());$("pAst").textContent=fj(astTotal());$("pOwed").textContent=fj(owed());$("pOwe").textContent=fj(owe());
   for(const h of $$(".mname"))h.textContent=mName()+" "+Y;
-  const t=totals(M,Y);$("kIn").textContent=fj(t.inc);$("kHome").textContent=fj(t.home);$("kWork").textContent=fj(t.work);$("kSave").textContent=fj(t.save);$("kSaveTot").textContent=D.gam?("إجمالي الجمعية: "+fj(D.gam)):"";
+  const t=totals(M,Y);$("kIn").textContent=fj(t.inc);$("kHome").textContent=fj(t.home);$("kWork").textContent=fj(t.work);$("kSave").textContent=fj(D.gam||t.save);$("kSaveTot").textContent=D.gam?("الشهر ده: "+fj(t.save)):"";
   const kl=$("kLeft");kl.textContent=fj(t.left);kl.className=t.left<0?"neg":"pos";
   const kp=$("kProfit");kp.textContent=fj(t.profit);kp.className=t.profit<0?"neg":"pos";
   $("homeAcc").innerHTML=accRows(false);

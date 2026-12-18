@@ -140,7 +140,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outl
       <div class="kpi"><span>الدخل</span><b class="pos" id="kIn">—</b></div>
       <div class="kpi"><span>مصروف البيت</span><b class="neg" id="kHome">—</b></div>
       <div class="kpi"><span>مصروف الشغل</span><b class="neg" id="kWork">—</b></div>
-      <div class="kpi"><span>ادخار</span><b class="gold" id="kSave">—</b></div>
+      <div class="kpi"><span>ادخار</span><b class="gold" id="kSave">—</b><small id="kSaveTot" style="display:block;font-size:12px;color:var(--mute);margin-top:2px"></small></div>
       <div class="kpi"><span>فاضل من الشهر</span><b id="kLeft">—</b></div>
       <div class="kpi"><span>ربح الشغل</span><b id="kProfit">—</b></div>
     </div>
@@ -380,7 +380,7 @@ function render(){
   $("worth").innerHTML=esc(fmt(accTotal()+astTotal()+owed()-owe()))+"<i>جنيه</i>";
   $("pAcc").textContent=fj(accTotal());$("pAst").textContent=fj(astTotal());$("pOwed").textContent=fj(owed());$("pOwe").textContent=fj(owe());
   for(const h of $$(".mname"))h.textContent=mName()+" "+Y;
-  const t=totals(M,Y);$("kIn").textContent=fj(t.inc);$("kHome").textContent=fj(t.home);$("kWork").textContent=fj(t.work);$("kSave").textContent=fj(t.save);
+  const t=totals(M,Y);$("kIn").textContent=fj(t.inc);$("kHome").textContent=fj(t.home);$("kWork").textContent=fj(t.work);$("kSave").textContent=fj(t.save);$("kSaveTot").textContent=D.gam?("إجمالي الجمعية: "+fj(D.gam)):"";
   const kl=$("kLeft");kl.textContent=fj(t.left);kl.className=t.left<0?"neg":"pos";
   const kp=$("kProfit");kp.textContent=fj(t.profit);kp.className=t.profit<0?"neg":"pos";
   $("homeAcc").innerHTML=accRows(false);
@@ -500,7 +500,7 @@ function openTx(type,t,pre){t=t||null;pre=pre||{};let T=type;
     return `<h4>${editing?"تعديل حركة":T==="دخل"?"＋ دخل":T==="مصروف"?"－ مصروف":"⇄ تحويل بين حساباتي"}</h4>${seg}
       <label>المبلغ${T==="تسوية"?" (بالسالب لو نقص)":""}</label><input id="fa" class="amt" type="number" inputmode="decimal" ${T==="تسوية"?"":'min="0"'} placeholder="0" value="${v("amount")!=null&&v("amount")!==""?esc(v("amount")):""}">${T==="تسوية"?"":quick}
       ${itemField}
-      ${T==="مصروف"?`<div id="gamBox" style="display:${(v("item")||D.cats[0].name)==="جمعية"?"block":"none"};background:#3a3410;border:1px solid #c9a227;border-radius:14px;padding:10px 12px;margin-top:10px"><label style="color:#f5d76e">إجمالي اللي دفعته في الجمعية لحد دلوقتي</label><input id="fgm" class="amt" type="number" inputmode="decimal" min="0" value="${Math.round(D.gam||0)}"><div class="hint">انت اللي بتعدّله بإيدك. لو عايز تعدّله بس من غير ما تسجل دفعة، سيب المبلغ فاضي ودوس حفظ.</div></div>`:""}
+      ${T==="مصروف"?`<div id="gamBox" style="display:${(v("item")||D.cats[0].name)==="جمعية"?"block":"none"};background:#3a3410;border:1px solid #c9a227;border-radius:14px;padding:10px 12px;margin-top:10px"><label style="color:#f5d76e">إجمالي اللي دفعته في الجمعية لحد دلوقتي</label><input id="fgm" class="amt" type="number" inputmode="decimal" min="0" value="${Math.round(D.gam||0)}"><div class="hint">بيزيد لوحده بمبلغ كل دفعة جمعية تسجلها. لو عايز تعدّله بإيدك، غيّر الرقم هنا (ولو من غير دفعة سيب المبلغ فاضي ودوس حفظ).</div></div>`:""}
       <div class="split"><div><label>${accLbl}</label><select id="fac">${opts(accNames(),accDefault)}</select></div>
       ${T==="تحويل"?`<div><label>إلى حساب</label><select id="fto">${opts(accNames(),v("to")||accNames().find(a=>a!==accDefault))}</select></div>`:curField}</div>
       <div class="split"><div><label>التاريخ</label><input id="fd" type="date" value="${esc(v("date")||todayISO())}"></div><div><label>ملاحظة</label><input id="fn" type="text" value="${esc(v("note")||"")}"></div></div>
@@ -515,7 +515,9 @@ function openTx(type,t,pre){t=t||null;pre=pre||{};let T=type;
     if(T==="تسوية"?!o.amount:!(o.amount>0))throw fail("اكتب المبلغ");
     if(T==="تحويل"&&o.acc===o.to)throw fail("اختار حسابين مختلفين");
     if((T==="دخل"||T==="مصروف")&&!o.item)throw fail(T==="دخل"?"اكتب الدخل من مين":"اختار البند");
-    return editing?run("updateTx",t.id,o):run("addTx",o)};
+    if(editing)return run("updateTx",t.id,o);const r0=await run("addTx",o);
+    if(isGam&&!gChanged&&o.amount>0){await run("setGam",Math.round(D.gam||0)+o.amount);return"اتسجل واتزود على إجمالي الجمعية ✓"}
+    return r0};
   const extra=editing?'<button class="del" id="delBtn">مسح الحركة دي</button>':"";
   const paint=()=>{sheet(body(),save,extra);
     for(const b of $$(".seg button"))b.onclick=()=>{const keep={amount:$("fa").value,date:$("fd").value,note:$("fn").value,acc:$("fac").value};T=b.dataset.t;pre=Object.assign({},pre,keep,{item:""});t=editing?Object.assign({},t,keep,{item:""}):null;paint()};

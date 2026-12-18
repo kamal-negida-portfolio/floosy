@@ -377,7 +377,7 @@ const owe=()=>D.debts.filter(d=>d.type==="عليا له").reduce((a,d)=>a+d.left
 const catGroup=n=>(D.cats.find(c=>c.name===n)||{}).group||"بيت";
 
 function render(){
-  $("worth").innerHTML=esc(fmt(accTotal()+astTotal()+owed()-owe()))+"<i>جنيه</i>";
+  $("worth").innerHTML=esc(fmt(accTotal()+astTotal()+owed()-owe()+(D.gam||0)))+"<i>جنيه</i>";
   $("pAcc").textContent=fj(accTotal());$("pAst").textContent=fj(astTotal());$("pOwed").textContent=fj(owed());$("pOwe").textContent=fj(owe());
   for(const h of $$(".mname"))h.textContent=mName()+" "+Y;
   const t=totals(M,Y);$("kIn").textContent=fj(t.inc);$("kHome").textContent=fj(t.home);$("kWork").textContent=fj(t.work);$("kSave").textContent=fj(D.gam||t.save);$("kSaveTot").textContent=D.gam?("الشهر ده: "+fj(t.save)):"";
